@@ -81,6 +81,19 @@ class EpochCheckpointTests(unittest.TestCase):
         self.assertTrue(self.control.should_evaluate)
         self.assertTrue(self.control.should_training_stop)
 
+    def test_stop_epoch_env_stops_only_at_target_epoch(self):
+        with patch.dict('os.environ', {'COLLAGE_STOP_EPOCH': '2'}):
+            self.state.global_step, self.state.epoch = 5, 1.0
+            self.callback.on_epoch_end(None, self.state, self.control)
+            self.assertTrue(self.control.should_save)
+            self.assertFalse(self.control.should_training_stop)
+
+            self.control.should_save = False
+            self.state.global_step, self.state.epoch = 10, 2.0
+            self.callback.on_epoch_end(None, self.state, self.control)
+            self.assertTrue(self.control.should_save)
+            self.assertTrue(self.control.should_training_stop)
+
 
 if __name__ == '__main__':
     unittest.main()

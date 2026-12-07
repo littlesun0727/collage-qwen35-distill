@@ -87,6 +87,19 @@ python training/run_lora.py \
 
 保留 LoRA 权重及 optimizer/scheduler/RNG 等续训状态；不会另存一份完整基础模型。epoch 结束保存不额外触发验证；`--max-steps` 或小数 `--epochs` 提前结束的最后一段也会保存。省略该开关保留原有按步策略。
 
+### A100 分轮训练与轮末 vLLM 评测（仓内一体脚本）
+
+仓库已内置 [training/train_a100.sh](training/train_a100.sh)、[training/run_epochs_a100.py](training/run_epochs_a100.py) 与压缩数据包 `training/a100_pe_data/`，拉取分支后无需再传 `.tar.gz`：
+
+```bash
+export MODEL_DIR=/path/to/Qwen3.5-9B
+export V5_DIR=/path/to/collage-structure-sft-v1-v5
+PE=short GPUS=0,1,2,3 OUTPUT_DIR="$PWD/runs/a100-short-1207" \
+  bash training/train_a100.sh --attn-impl flash_attention_2
+```
+
+每轮训练结束会在测试集上直接以 vLLM `--adapters` 挂载方式并行评测（不再走 CPU LoRA 合并），生成 `evaluation/epoch-N/preview.html` 后自动从该轮 checkpoint 续训下一轮；中断后用完全相同的参数与同一个 `OUTPUT_DIR` 重跑即可跳过已完成轮次并复用最新 checkpoint。
+
 实现使用 [SWIFT 4.1 外部插件](https://github.com/modelscope/ms-swift/blob/v4.1.0/swift/arguments/base_args/base_args.py) 和 [Trainer callback](https://github.com/modelscope/ms-swift/blob/v4.1.0/swift/trainers/mixin.py)，由 Trainer 统一处理多卡保存。已经运行中的训练不会热加载新参数；后续启动时添加该开关，或从已完整保存的 checkpoint 使用原有 `--resume` 方式续训，`--epochs` 仍表示累计轮数。
 
 ### LoRA 评测与基线对比

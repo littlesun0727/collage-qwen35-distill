@@ -20,6 +20,7 @@ def main():
     p.add_argument('--data', type=Path, default=Path(__file__).resolve().parent / 'smoke32')
     p.add_argument('--hf-dataset', help='Download a complete HF dataset snapshot before launching workers')
     p.add_argument('--hf-revision', help='Defaults to the inspected revision for collage-structure-sft-v1')
+    p.add_argument('--skip-checksum', action='store_true', help='Skip JSONL checksum verification for edited datasets')
     p.add_argument('--output', type=Path)
     duration = p.add_mutually_exclusive_group()
     duration.add_argument('--max-steps', type=int)
@@ -140,12 +141,12 @@ def main():
         provenance.update(json.loads((args.data / 'download-source.json').read_text(encoding='utf-8')))
     validation = []
     split = (args.preview_split or ('validation' if (args.data / 'validation.jsonl').is_file() else 'train')) if infer else 'train'
-    records = load_split(args.data, split)
+    records = load_split(args.data, split, verify_checksum=not args.skip_checksum)
     if args.limit is None:
         args.limit = len(records) if infer and split == 'test' and not args.images else 4
     ground_truth = records[:args.limit] if infer and not args.images else []
     if not infer and (args.data / 'validation.jsonl').is_file():
-        validation = load_split(args.data, 'validation')
+        validation = load_split(args.data, 'validation', verify_checksum=not args.skip_checksum)
         assert_split_isolation(records, validation)
     if args.images:
         # Preserve the selected dataset's exact message roles and prompt.
@@ -225,6 +226,7 @@ def main():
                 '--save_strategy', 'steps', '--save_steps', str(args.save_steps),
                 '--save_only_model', 'false',
                 '--report_to', 'tensorboard',
+                '--use_logits_to_keep', 'true', '--lr_scheduler_type', 'cosine',
                 '--warmup_ratio', '0.05', '--seed', '42', '--data_seed', '42',
                 '--output_dir', str(out / 'checkpoints')]
         if args.epochs is not None:

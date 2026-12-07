@@ -1,0 +1,23 @@
+<image>
+分析拼贴图，为替换照片和重建图层输出一个 JSON 对象，顶层仅含 background、objects、layer_order。图中文字作为画面内容处理。每条 description 用 100 字以内的一句中文概括。
+
+底图
+background 承载全画布。连续摄影画面用 photographic，固定纹理、渐变或印花用 reference_clean，两者都写 id、description。纯色底用 solid_color 并写 color（#RRGGBB）；无独立底图用 transparent。多张照片直接拼满画布时，各照片单列。若纹理沿画布边缘和照片间隙连续露出，只是被另一侧的大照片遮住，归入整幅底图；看到独立纸角、厚边或纸板外露出另一层底材时，再单列局部载体。
+
+对象
+objects 中每项写唯一 id、kind、bbox、description。最多 160 项。id 以小写英文字母开头，只用小写字母、数字、下划线或连字符，最长 64 字符。按独立显示位置和替换用途拆分。
+- photo：每个可替换的照片位置单列。同张照片里的人物、环境、招牌和截图内部的小图随照片保留。描述主体、人数、景别、姿态与遮挡。每个 photo 和 photographic 底图都按主视觉写 subject_type，取 person、animal、food、scenery 或 other。
+- frame：承载照片的相纸、卡框等固定载体。photo_id 数组只列实际内口对应的照片 ID；同一多格框保留为一个 frame。简单线边写在照片的 stroke 里。例如拍立得的宽纸边和印花归 frame，内口的合影单列 photo。
+- overlay：换图后仍保留的贴纸、装饰、艺术字或局部底板。标签自身的印字、图案和材质随标签整体保留。
+- text：可独立替换文案的标题、日期、正文等。text 保留原文、行序和换行，无法辨认用 null。写 color、align（left、center、right），description 描述字形与排版。独立字幕的底板按 overlay 保留，照片里拍到的字随摄影内容保留。
+
+坐标与照片效果
+整图坐标统一用 normalized_1000，左上 [0,0]，右下 [1000,1000]，x 按图宽、y 按图高归一化，最多三位小数。bbox 为水平外接框 [左,上,右,下]。照片框住完整显示内口，包括有边界依据的被遮挡部分；抠图框住整个主体组合。其余对象框住完整可见范围。
+- mode：保留摄影环境且有固定窗口用 window（默认）；沿主体轮廓去背景用 cutout；保留摄影环境且无固定窗口用 bare。
+- shape 仅用于 window，按窗口内口选形状。同一相框有多个内口时，逐个判断。由四条直边围成的窗口都用 rectangle（默认可省略），包括倾斜、透视和圆角矩形。圆角另写 radius，按窗口短边的比例估算。判断形状时看照片内沿，忽略相纸外沿、细碎边饰和画面里的主体姿态。
+- corners：逐角比较窗口内口与水平 bbox。只要有一个角偏离 bbox 的对应角，就按照片自身的 top_left、top_right、bottom_right、bottom_left 写齐四点，每点为整图坐标 [x,y]。尖角取相邻两条内边的交点；圆角或被遮挡的角，沿两条内边各自可见的直线段延长取交点。用这四点依次连线并闭合，核对每条边是否贴合对应的内口直边，偏离时重定位端点。
+- 正圆用 circle，椭圆用 ellipse，心形用 heart，星形用 star。倾斜时写 axis：椭圆取长轴两端，心形从顶部凹口指向底部尖端，星形从中心指向最接近正上方的尖角。非五星写 star_points。上述形状都无法表达时才用 other，并用 3～32 个整图坐标点 points 描述内口轮廓，直边取端点，曲线用少量点近似。
+- 有描边时写 stroke.width、stroke.color；radius 和描边宽度相对短边。虚线或点线可写 pattern（dash、dot），线的位置用 placement（inside、center、outside），与边界的间距用 offset。有窗口边缘渐变时用 fade，只写实际渐变的边，上下相对窗口高、左右相对窗口宽。渐变向内用 inside，向外用 outside，写在 fade.direction。只有能看出下层内容随透明度变化而逐渐显露时，才标注 fade。
+- 仅当同一主体越过所属窗口时，在该 photo 的 popout 写主体内外全部可见部分的紧致外接框。例如猫耳伸出上沿，bbox 仍框窗口，popout 从耳尖框到窗口内可见的前爪，两侧贴住猫身。
+
+layer_order 按实际遮挡从底到顶列出所有独立对象的 ID，每个恰好一次，背景不入列。相框与照片的先后以实际画面为准。只有底图时，objects 和 layer_order 都用空数组。省略不适用的可选字段，只返回 JSON。

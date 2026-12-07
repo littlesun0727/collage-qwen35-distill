@@ -4,6 +4,8 @@ Loaded with --external_plugins and --callbacks collage_save_each_epoch.
 Only request a save through TrainerControl; Trainer owns distributed I/O and
 the full optimizer/scheduler/RNG/trainer state needed for resuming training.
 """
+import os
+
 from swift.callbacks import TrainerCallback, callbacks_map
 
 
@@ -22,6 +24,9 @@ class SaveEachEpochCallback(TrainerCallback):
         return control
 
     def on_epoch_end(self, args, state, control, **kwargs):
+        target = os.environ.get('COLLAGE_STOP_EPOCH')
+        if target and state.epoch >= int(target) - 1e-6:
+            control.should_training_stop = True
         if state.global_step > 0 and state.global_step != self.last_saved_step:
             # Set the flag on every rank. Restricting it to rank 0 can deadlock
             # distributed checkpointing when Trainer needs collective operations.

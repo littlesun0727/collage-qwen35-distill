@@ -58,6 +58,8 @@ class DatasetDDPTests(unittest.TestCase):
         self.assertEqual(cmd[cmd.index('--num_train_epochs')+1], '1.0')
         self.assertEqual(cmd[cmd.index('--split_dataset_ratio')+1], '0')
         self.assertEqual(cmd[cmd.index('--attn_impl')+1], 'flash_attention_2')
+        self.assertEqual(cmd[cmd.index('--use_logits_to_keep')+1], 'true')
+        self.assertEqual(cmd[cmd.index('--lr_scheduler_type')+1], 'cosine')
         self.assertFalse(any(x.startswith('--vllm') for x in cmd))
         self.assertNotIn('--infer_backend', cmd)
         self.assertEqual(cmd[1], 'sft')
@@ -203,6 +205,7 @@ class DatasetDDPTests(unittest.TestCase):
             f.write('\n')
         with self.assertRaisesRegex(ValueError, 'Checksum'):
             load_split(self.data, 'train')
+        self.assertEqual(len(load_split(self.data, 'train', verify_checksum=False)), 1)
 
 
 if __name__ == '__main__':

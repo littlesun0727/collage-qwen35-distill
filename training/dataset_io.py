@@ -30,12 +30,12 @@ def validate_target(text):
     return target
 
 
-def load_split(root, split):
+def load_split(root, split, *, verify_checksum=True):
     root = Path(root).resolve()
     source = root / f'{split}.jsonl'
     content = source.read_bytes()
     checksum_file = root / 'checksums.json'
-    if checksum_file.exists():
+    if verify_checksum and checksum_file.exists():
         checksums = json.loads(checksum_file.read_text(encoding='utf-8'))
         expected = checksums.get(source.name)
         if not expected or hashlib.sha256(content).hexdigest() != expected:
